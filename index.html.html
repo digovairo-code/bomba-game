@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Desarme a Bomba</title>
+
+<style>
+  body {
+    font-family: Arial;
+    text-align: center;
+    background: #0d0d0d;
+    color: #fff;
+  }
+
+  input, button {
+    padding: 10px;
+    margin: 5px;
+    font-size: 16px;
+  }
+
+  #timer {
+    font-size: 40px;
+    margin: 20px;
+    color: #00ffcc;
+  }
+
+  .log {
+    margin-top: 20px;
+    font-size: 14px;
+  }
+
+  .ranking {
+    margin-top: 20px;
+  }
+</style>
+</head>
+
+<body>
+
+<h1>💣 Desarme a Bomba</h1>
+
+<p>Nome:</p>
+<input id="playerName">
+<button onclick="startGame()">Começar</button>
+
+<div id="game" style="display:none;">
+  <div id="timer">0s</div>
+
+  <p>Digite o código de 4 dígitos (sem repetir números):</p>
+  <input id="guess" maxlength="4">
+
+  <p id="feedback"></p>
+
+  <div class="log" id="log"></div>
+
+  <div class="ranking">
+    <h3>🏆 Ranking (melhores tempos)</h3>
+    <ul id="ranking"></ul>
+  </div>
+</div>
+
+<script>
+let secret, time, countdown, gameOver;
+
+function startGame() {
+  let name = document.getElementById("playerName").value;
+
+  if (!name) {
+    alert("Digite seu nome");
+    return;
+  }
+
+  document.getElementById("game").style.display = "block";
+
+  secret = generateCode();
+  console.log("CÓDIGO (debug):", secret); // pode apagar depois
+
+  time = 0;
+  gameOver = false;
+
+  document.getElementById("log").innerHTML = "";
+  document.getElementById("feedback").innerText = "";
+  document.getElementById("timer").innerText = "0s";
+
+  updateRanking();
+
+  clearInterval(countdown);
+  countdown = setInterval(() => {
+    if (gameOver) return;
+
+    time++;
+    document.getElementById("timer").innerText = time + "s";
+  }, 1000);
+}
+
+function generateCode() {
+  let digits = ["0","1","2","3","4","5","6","7","8","9"];
+  let code = "";
+
+  for (let i = 0; i < 4; i++) {
+    let index = Math.floor(Math.random() * digits.length);
+    code += digits[index];
+    digits.splice(index, 1); // impede repetição
+  }
+
+  return code;
+}
+
+function checkGuess() {
+  if (gameOver) return;
+
+  let guess = document.getElementById("guess").value;
+
+  if (guess.length !== 4) return;
+
+  // impede repetição no chute também
+  if (new Set(guess).size !== 4) {
+    document.getElementById("feedback").innerText =
+      "❌ Não repita números!";
+    return;
+  }
+
+  let correct = 0;
+  let misplaced = 0;
+
+  let secretArr = secret.split("");
+  let guessArr = guess.split("");
+
+  // PASSO 1: posição correta
+  for (let i = 0; i < 4; i++) {
+    if (guessArr[i] === secretArr[i]) {
+      correct++;
+      secretArr[i] = null;
+      guessArr[i] = null;
+    }
+  }
+
+  // PASSO 2: posição errada (sem duplicar contagem)
+  for (let i = 0; i < 4; i++) {
+    if (guessArr[i] !== null) {
+      let index = secretArr.indexOf(guessArr[i]);
+      if (index !== -1) {
+        misplaced++;
+        secretArr[index] = null;
+      }
+    }
+  }
+
+  let log = document.getElementById("log");
+  log.innerHTML += `<div>${guess} → ✔️ ${correct} | 🔁 ${misplaced}</div>`;
+
+  if (correct === 4) {
+    endGame(true);
+  } else {
+    document.getElementById("feedback").innerText =
+      `✔️ ${correct} no lugar certo | 🔁 ${misplaced} fora`;
+  }
+
+  document.getElementById("guess").value = "";
+}
+
+function endGame(win) {
+  gameOver = true;
+  clearInterval(countdown);
+
+  let name = document.getElementById("playerName").value;
+
+  if (win) {
+    document.getElementById("feedback").innerText =
+      `🎉 Desarmada em ${time}s!`;
+
+    saveScore(name, time);
+  }
+
+  updateRanking();
+}
+
+function saveScore(name, score) {
+  let data = JSON.parse(localStorage.getItem("ranking")) || [];
+
+  data.push({ name, score });
+
+  data.sort((a, b) => a.score - b.score);
+
+  data = data.slice(0, 5);
+
+  localStorage.setItem("ranking", JSON.stringify(data));
+}
+
+function updateRanking() {
+  let list = document.getElementById("ranking");
+  list.innerHTML = "";
+
+  let data = JSON.parse(localStorage.getItem("ranking")) || [];
+
+  data.forEach(player => {
+    list.innerHTML += `<li>${player.name} - ${player.score}s</li>`;
+  });
+}
+
+// ENTER envia
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("guess").addEventListener("keypress", function(e) {
+    if (e.key === "Enter") {
+      checkGuess();
+    }
+  });
+});
+</script>
+
+</body>
+</html>
